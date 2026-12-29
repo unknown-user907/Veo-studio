@@ -169,6 +169,7 @@ private fun AuthenticatedStudioApp(
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
     val keyframeState by viewModel.keyframeState.collectAsStateWithLifecycle()
     val keyframes by viewModel.projectKeyframes.collectAsStateWithLifecycle()
+    val refillRemainingMs by viewModel.refillRemainingMs.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
 
     val profile = (profileState as? StreamState.Success)?.data ?: UserProfile(
@@ -330,6 +331,7 @@ private fun AuthenticatedStudioApp(
                             )
                             AppTab.PROFILE -> ProfileScreen(
                                 profile = profile,
+                                refillRemainingMs = refillRemainingMs,
                                 onOpenCreditsSheet = { showCreditsSheet = true },
                                 onSignOut = {
                                     performSignOut(credentialManager, scope)
@@ -346,6 +348,7 @@ private fun AuthenticatedStudioApp(
         CreditsLimitSheet(
             credits = profile.credits,
             totalGenerated = profile.totalGenerated,
+            refillRemainingMs = refillRemainingMs,
             onDismiss = { showCreditsSheet = false },
         )
     }

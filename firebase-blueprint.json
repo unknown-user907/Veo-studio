@@ -29,6 +29,11 @@
           "type": "integer",
           "description": "Total video projects created."
         },
+        "lastRefillAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last 2-hour credit reset written with FieldValue.serverTimestamp()."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

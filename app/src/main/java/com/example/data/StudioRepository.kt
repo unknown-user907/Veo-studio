@@ -98,6 +98,7 @@ class StudioRepository(
                     "credits" to STARTING_CREDITS,
                     "costPerVideo" to CREDIT_COST_PER_VIDEO,
                     "totalGenerated" to 0L,
+                    "lastRefillAt" to FieldValue.serverTimestamp(),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
@@ -120,6 +121,41 @@ class StudioRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Resets credits back to 5000 if at least 2 hours have elapsed since the last refill
+     * (enforced on the backend by Firestore security rules using request.time).
+     */
+    suspend fun refillCreditsIfDue(profile: UserProfile): Result<Boolean> {
+        var docPath = "users/unauthenticated"
+        return try {
+            val uid = requireUserId()
+            if (profile.credits >= STARTING_CREDITS) {
+                return Result.success(false)
+            }
+            val anchorMs = (profile.lastRefillAt ?: profile.createdAt)?.toDate()?.time
+                ?: return Result.success(false)
+            if (System.currentTimeMillis() - anchorMs < REFILL_INTERVAL_MS) {
+                return Result.success(false)
+            }
+            docPath = "users/$uid"
+            db.collection("users").document(uid)
+                .update(
+                    mapOf(
+                        "credits" to STARTING_CREDITS,
+                        "lastRefillAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                .await()
+            Result.success(true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docPath)
             Result.failure(e)
         }
     }

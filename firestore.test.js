@@ -194,3 +194,57 @@ test("Project validation enforces schema, enum, and @DocumentId exclusions", asy
   );
   await assertSucceeds(projects.doc("p_ok").delete());
 });
+
+test("2-hour credit refill denies early refill and allows refill after 2 hours", async () => {
+  const twoHoursAgo = new Date(Date.now() - (2 * 60 * 60 * 1000 + 5000));
+  const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000);
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    // User whose credits were used 30 min ago (too early to refill)
+    await ctx.firestore().collection("users").doc(ALICE_UID).set(
+      validProfile(ALICE_UID, {
+        credits: 4990,
+        totalGenerated: 2,
+        lastRefillAt: thirtyMinAgo,
+        createdAt: twoHoursAgo,
+      })
+    );
+    // User whose credits were used over 2 hours ago (eligible for refill)
+    await ctx.firestore().collection("users").doc(BOB_UID).set(
+      validProfile(BOB_UID, {
+        credits: 4500,
+        totalGenerated: 100,
+        lastRefillAt: twoHoursAgo,
+        createdAt: twoHoursAgo,
+      })
+    );
+  });
+
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      credits: 5000,
+      lastRefillAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  // Reject partial wrong refill amount
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      credits: 4800,
+      lastRefillAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  // Accept valid refill back to 5000 after 2 hours
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      credits: 5000,
+      lastRefillAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+

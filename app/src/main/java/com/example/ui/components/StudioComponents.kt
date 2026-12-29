@@ -63,6 +63,14 @@ import java.util.Locale
 fun formatCredits(value: Long): String =
     NumberFormat.getIntegerInstance(Locale.US).format(value).replace(',', ' ')
 
+fun formatCountdown(remainingMs: Long): String {
+    val totalSeconds = (remainingMs / 1000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+}
+
 fun GenerationMode.icon(): ImageVector = when (this) {
     GenerationMode.TEXT_TO_VIDEO -> Icons.Rounded.MovieCreation
     GenerationMode.IMAGE_TO_VIDEO -> Icons.Rounded.PhotoLibrary
@@ -226,6 +234,7 @@ fun GeneratingBanner(
 fun CreditsLimitSheet(
     credits: Long,
     totalGenerated: Long,
+    refillRemainingMs: Long?,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -301,6 +310,23 @@ fun CreditsLimitSheet(
             )
 
             Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (credits < STARTING_CREDITS && refillRemainingMs != null) {
+                        "Keyingi avtomatik tiklanish (5 000 ga): ${formatCountdown(refillRemainingMs)}"
+                    } else {
+                        "Balans to'liq • ishlatilganda har 2 soatda 5 000 ga tiklanadi"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+
+            Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -317,7 +343,7 @@ fun CreditsLimitSheet(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "Nega cheksiz emas?\nHaqiqiy Google Veo 3.1 video generatsiyasi bulutli GPU va pullik Vertex AI kvotasini talab qiladi. Shuning uchun sizga ${formatCredits(STARTING_CREDITS)} boshlang'ich kredit (1 000 ta loyiha, har biri $CREDIT_COST_PER_VIDEO kredit) berilgan. Kreditlar Firestore orqali xavfsiz nazorat qilinadi.",
+                        text = "Qayta tiklanish tartibi:\nAgar balans ishlatilgan bo‘lsa, har 2 soatda avtomatik ravishda ${formatCredits(STARTING_CREDITS)} ga tiklanadi (server vaqti bilan tekshiriladi). Har bir loyiha $CREDIT_COST_PER_VIDEO kredit yechadi. Eslatma: haqiqiy Google Veo 3.1 MP4 renderlash Vertex AI pullik kvotasini talab qiladi.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

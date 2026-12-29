@@ -9,6 +9,7 @@ import com.google.firebase.firestore.ServerTimestamp
 
 const val STARTING_CREDITS = 5000L
 const val CREDIT_COST_PER_VIDEO = 5L
+const val REFILL_INTERVAL_MS = 2L * 60L * 60L * 1000L
 const val VEO_MODEL_TARGET = "veo-3.1-generate-001"
 
 enum class GenerationMode(
@@ -103,6 +104,7 @@ data class UserProfile(
     val credits: Long = STARTING_CREDITS,
     val costPerVideo: Long = CREDIT_COST_PER_VIDEO,
     val totalGenerated: Long = 0L,
+    @ServerTimestamp val lastRefillAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

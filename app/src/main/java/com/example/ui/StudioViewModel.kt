@@ -18,6 +18,7 @@ import com.example.data.GenerationMode
 import com.example.data.MediaAttachment
 import com.example.data.MediaFrameExtractor
 import com.example.data.ProjectStatus
+import com.example.data.REFILL_INTERVAL_MS
 import com.example.data.ResolutionOption
 import com.example.data.STARTING_CREDITS
 import com.example.data.STYLE_PRESETS
@@ -28,6 +29,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -144,12 +146,48 @@ class StudioViewModel(
             initialValue = StreamState.Loading,
         )
 
+    // Live countdown in ms until the 2-hour credit refill when credits < 5000
+    private val _refillRemainingMs = MutableStateFlow<Long?>(null)
+    val refillRemainingMs: StateFlow<Long?> = _refillRemainingMs.asStateFlow()
+
+    private var lastRefillAttemptAnchorMs: Long = -1L
+
     init {
         viewModelScope.launch {
             val result = repository.ensureUserProfile(userDisplayName, userEmail)
             result.onFailure { err ->
                 Log.w(TAG, "ensureUserProfile failed", err)
                 _toastMessage.value = err.localizedMessage ?: "Profil yaratishda xatolik."
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                val profile = (profileState.value as? StreamState.Success)?.data
+                if (profile != null && profile.credits < STARTING_CREDITS) {
+                    val anchorMs = (profile.lastRefillAt ?: profile.createdAt)?.toDate()?.time
+                    if (anchorMs != null) {
+                        val remaining = (REFILL_INTERVAL_MS - (System.currentTimeMillis() - anchorMs))
+                            .coerceAtLeast(0L)
+                        _refillRemainingMs.value = remaining
+                        if (remaining == 0L && lastRefillAttemptAnchorMs != anchorMs) {
+                            lastRefillAttemptAnchorMs = anchorMs
+                            val refillRes = repository.refillCreditsIfDue(profile)
+                            refillRes.onSuccess { refilled ->
+                                if (refilled) {
+                                    _toastMessage.value = "Kredit balansingiz 5 000 ga tiklandi!"
+                                }
+                            }.onFailure { err ->
+                                Log.w(TAG, "Auto-refill failed", err)
+                            }
+                        }
+                    } else {
+                        _refillRemainingMs.value = null
+                    }
+                } else {
+                    _refillRemainingMs.value = null
+                    lastRefillAttemptAnchorMs = -1L
+                }
+                delay(1000L)
             }
         }
     }

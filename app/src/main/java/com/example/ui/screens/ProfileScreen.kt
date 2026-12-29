@@ -43,6 +43,7 @@ import com.example.data.CREDIT_COST_PER_VIDEO
 import com.example.data.STARTING_CREDITS
 import com.example.data.UserProfile
 import com.example.data.VEO_MODEL_TARGET
+import com.example.ui.components.formatCountdown
 import com.example.ui.components.formatCredits
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
@@ -50,6 +51,7 @@ import com.example.ui.theme.StatusWarning
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
+    refillRemainingMs: Long?,
     onOpenCreditsSheet: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -179,6 +181,16 @@ fun ProfileScreen(
                             color = MaterialTheme.colorScheme.secondary,
                         )
                     }
+
+                    Text(
+                        text = if (profile.credits < STARTING_CREDITS && refillRemainingMs != null) {
+                            "Keyingi tiklanish (5 000 ga): ${formatCountdown(refillRemainingMs)}"
+                        } else {
+                            "Har 2 soatda avtomatik 5 000 ga tiklanadi"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
 
                     OutlinedButton(
                         onClick = onOpenCreditsSheet,

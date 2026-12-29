@@ -33,9 +33,18 @@ service cloud.firestore {
              data.email is string && data.email.size() <= 120 &&
              data.credits is int && data.credits >= 0 && data.credits <= 5000 &&
              data.costPerVideo is int && data.costPerVideo == 5 &&
-             data.totalGenerated is int && data.totalGenerated >= 0 && data.totalGenerated <= 1000 &&
+             data.totalGenerated is int && data.totalGenerated >= 0 && data.totalGenerated <= 1000000 &&
+             (!('lastRefillAt' in data) || (data.lastRefillAt is timestamp && data.lastRefillAt <= request.time)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function canRefillCredits(existingData) {
+      return existingData.credits < 5000 &&
+             (
+               ('lastRefillAt' in existingData && request.time >= existingData.lastRefillAt + duration.value(2, 'h')) ||
+               (!('lastRefillAt' in existingData) && request.time >= existingData.createdAt + duration.value(2, 'h'))
+             );
     }
 
     function isValidProject(data, userId) {
@@ -78,7 +87,7 @@ service cloud.firestore {
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'displayName', 'email', 'credits',
-                         'costPerVideo', 'totalGenerated', 'createdAt', 'updatedAt'
+                         'costPerVideo', 'totalGenerated', 'lastRefillAt', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidUserProfile(incoming(), userId) &&
                        incoming().credits == 5000 &&
@@ -102,6 +111,14 @@ service cloud.firestore {
                            incoming().credits == existing().credits &&
                            incoming().totalGenerated == existing().totalGenerated &&
                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+                         ) ||
+                         // Action 3: Auto-refill credits back to 5000 every 2 hours if used
+                         (
+                           canRefillCredits(existing()) &&
+                           incoming().credits == 5000 &&
+                           incoming().totalGenerated == existing().totalGenerated &&
+                           'lastRefillAt' in incoming() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'lastRefillAt', 'updatedAt'])
                          )
                        );
 
