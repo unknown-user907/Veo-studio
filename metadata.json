@@ -1,0 +1,6 @@
+{
+  "name": "Veo Studio",
+  "description": "AI video creation studio with text-to-video, image-to-video, and video-to-video workflows, multimodal scene analysis, and a 5,000-credit cloud library.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

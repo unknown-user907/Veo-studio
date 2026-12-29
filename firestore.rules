@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.userId is string &&
+             data.displayName is string && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.credits is int && data.credits >= 0 && data.credits <= 5000 &&
+             data.costPerVideo is int && data.costPerVideo == 5 &&
+             data.totalGenerated is int && data.totalGenerated >= 0 && data.totalGenerated <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId == userId &&
+             data.userId is string &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.mode in ['TEXT_TO_VIDEO', 'IMAGE_TO_VIDEO', 'VIDEO_TO_VIDEO'] &&
+             data.userPrompt is string && data.userPrompt.size() >= 1 && data.userPrompt.size() <= 2000 &&
+             data.enhancedPrompt is string && data.enhancedPrompt.size() >= 1 && data.enhancedPrompt.size() <= 4000 &&
+             data.uzbekSummary is string && data.uzbekSummary.size() <= 1500 &&
+             data.cameraDirection is string && data.cameraDirection.size() <= 600 &&
+             data.lightingAndMood is string && data.lightingAndMood.size() <= 600 &&
+             data.audioDesign is string && data.audioDesign.size() <= 600 &&
+             data.negativePrompt is string && data.negativePrompt.size() <= 600 &&
+             data.shotBeats is list && data.shotBeats.size() <= 6 &&
+               (data.shotBeats.size() == 0 || data.shotBeats[0] is string) &&
+             data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+             data.resolution in ['720p', '1080p', '4K'] &&
+             data.durationSeconds is int && data.durationSeconds in [4, 6, 8] &&
+             data.stylePreset is string && data.stylePreset.size() <= 80 &&
+             data.cameraPreset is string && data.cameraPreset.size() <= 80 &&
+             data.audioEnabled is bool &&
+             (!('sourceMediaName' in data) || (data.sourceMediaName is string && data.sourceMediaName.size() <= 180)) &&
+             data.status in ['DIRECTOR_READY', 'RENDER_PENDING', 'RENDERED'] &&
+             data.creditCost is int && data.creditCost == 5 &&
+             data.modelTarget is string && data.modelTarget.size() >= 1 && data.modelTarget.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'credits',
+                         'costPerVideo', 'totalGenerated', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'credits',
+                         'costPerVideo', 'totalGenerated', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().credits == 5000 &&
+                       incoming().totalGenerated == 0;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().costPerVideo == existing().costPerVideo &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Deduct 5 credits on new video project creation
+                         (
+                           incoming().credits == existing().credits - 5 &&
+                           incoming().totalGenerated == existing().totalGenerated + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'totalGenerated', 'updatedAt'])
+                         ) ||
+                         // Action 2: Sync display profile metadata without altering wallet
+                         (
+                           incoming().credits == existing().credits &&
+                           incoming().totalGenerated == existing().totalGenerated &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'mode', 'userPrompt', 'enhancedPrompt',
+                           'uzbekSummary', 'cameraDirection', 'lightingAndMood',
+                           'audioDesign', 'negativePrompt', 'shotBeats',
+                           'aspectRatio', 'resolution', 'durationSeconds',
+                           'stylePreset', 'cameraPreset', 'audioEnabled',
+                           'status', 'creditCost', 'modelTarget', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'mode', 'userPrompt', 'enhancedPrompt',
+                           'uzbekSummary', 'cameraDirection', 'lightingAndMood',
+                           'audioDesign', 'negativePrompt', 'shotBeats',
+                           'aspectRatio', 'resolution', 'durationSeconds',
+                           'stylePreset', 'cameraPreset', 'audioEnabled', 'sourceMediaName',
+                           'status', 'creditCost', 'modelTarget', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().creditCost == existing().creditCost &&
+                         incoming().mode == existing().mode &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'enhancedPrompt', 'uzbekSummary', 'status', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+    }
+  }
+}

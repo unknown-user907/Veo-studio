@@ -1,0 +1,42 @@
+<resources>
+    <string name="app_name">Veo Studio</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Studiya</string>
+    <string name="nav_library">Kutubxona</string>
+    <string name="nav_profile">Profil</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">Kino darajasidagi AI video studiya</string>
+    <string name="auth_subtitle">Matn, rasm va videolardan Veo 3.1 uchun to\'liq rejissyorlik ssenariysi, kadrlar tahlili va JSON ishlab chiqarish paketini yarating.</string>
+    <string name="auth_starter_badge">5 000 kredit • har bir video 5 kredit</string>
+    <string name="auth_sign_in_google">Google bilan kirish</string>
+    <string name="auth_privacy_note">Kredit balansingiz va loyihalaringiz xavfsiz bulutli hisobingizga bog\'lanadi.</string>
+
+    <!-- Modes -->
+    <string name="mode_text_to_video">Matndan Video</string>
+    <string name="mode_image_to_video">Rasmdan Video</string>
+    <string name="mode_video_to_video">Videodan Video</string>
+
+    <!-- Studio -->
+    <string name="studio_prompt_hint">Sahna, qahramon, harakat va kayfiyatni tasvirlang (o\'zbek yoki ingliz tilida)...</string>
+    <string name="studio_generate_cta">Yaratish (−5 kredit)</string>
+    <string name="studio_honesty_notice">Cheksiz bepul Veo 3.1 render mavjud emas (bulutli to\'lov talab qilinadi). Ilova real Gemini AI Logic orqali prompt, kadr tahlili va Vertex AI veo-3.1-generate-001 paketini tayyorlaydi.</string>
+    <string name="studio_pick_image">Boshlang\'ich rasm tanlash</string>
+    <string name="studio_pick_video">Manba video tanlash</string>
+    <string name="studio_generate_keyframe">AI kadr yaratish</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_app_logo">Veo Studio logotipi</string>
+    <string name="cd_hero_banner">Kino studiyasi foni</string>
+    <string name="cd_credits_wallet">Kredit balansi</string>
+    <string name="cd_remove_media">Tanlangan mediani olib tashlash</string>
+    <string name="cd_selected_image">Tanlangan boshlang\'ich rasm</string>
+    <string name="cd_extracted_frame">Videodan ajratilgan kadr</string>
+    <string name="cd_empty_library">Kutubxona bo\'sh</string>
+    <string name="cd_mode_showcase">Video transformatsiya illyustratsiyasi</string>
+    <string name="cd_back">Orqaga</string>
+    <string name="cd_copy_prompt">Promptni nusxalash</string>
+    <string name="cd_share_pack">Paketni ulashish</string>
+    <string name="cd_delete_project">Loyihani o\'chirish</string>
+</resources>

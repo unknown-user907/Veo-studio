@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Studio wallet and profile for an authenticated Veo Studio creator.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Creator display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Private creator email address."
+        },
+        "credits": {
+          "type": "integer",
+          "description": "Remaining studio credits (starts at 5000, decreases by 5 per video project)."
+        },
+        "costPerVideo": {
+          "type": "integer",
+          "description": "Fixed credit cost per video generation (5)."
+        },
+        "totalGenerated": {
+          "type": "integer",
+          "description": "Total video projects created."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "credits",
+        "costPerVideo",
+        "totalGenerated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "AI-directed Veo 3.1 video production package created by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short project title."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["TEXT_TO_VIDEO", "IMAGE_TO_VIDEO", "VIDEO_TO_VIDEO"],
+          "description": "Generation workflow mode."
+        },
+        "userPrompt": {
+          "type": "string",
+          "description": "Original prompt written by the user."
+        },
+        "enhancedPrompt": {
+          "type": "string",
+          "description": "Cinematic English Veo 3.1 prompt crafted by Gemini."
+        },
+        "uzbekSummary": {
+          "type": "string",
+          "description": "Brief Uzbek director summary."
+        },
+        "cameraDirection": {
+          "type": "string",
+          "description": "Camera lens, framing, and motion notes."
+        },
+        "lightingAndMood": {
+          "type": "string",
+          "description": "Lighting, atmosphere, and color palette."
+        },
+        "audioDesign": {
+          "type": "string",
+          "description": "Synchronized native audio cues."
+        },
+        "negativePrompt": {
+          "type": "string",
+          "description": "Artifacts and elements to avoid."
+        },
+        "shotBeats": {
+          "type": "array",
+          "description": "Ordered shot timeline beats."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["16:9", "9:16", "1:1"],
+          "description": "Target video aspect ratio."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": ["720p", "1080p", "4K"],
+          "description": "Target video resolution."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Clip length in seconds (4, 6, or 8)."
+        },
+        "stylePreset": {
+          "type": "string",
+          "description": "Selected visual style preset."
+        },
+        "cameraPreset": {
+          "type": "string",
+          "description": "Selected camera motion preset."
+        },
+        "audioEnabled": {
+          "type": "boolean",
+          "description": "Whether native audio cues are enabled."
+        },
+        "sourceMediaName": {
+          "type": "string",
+          "description": "Optional filename/label of the input image or video."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DIRECTOR_READY", "RENDER_PENDING", "RENDERED"],
+          "description": "Pipeline status."
+        },
+        "creditCost": {
+          "type": "integer",
+          "description": "Credits charged for this project (5)."
+        },
+        "modelTarget": {
+          "type": "string",
+          "description": "Target Veo model identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "mode",
+        "userPrompt",
+        "enhancedPrompt",
+        "uzbekSummary",
+        "cameraDirection",
+        "lightingAndMood",
+        "audioDesign",
+        "negativePrompt",
+        "shotBeats",
+        "aspectRatio",
+        "resolution",
+        "durationSeconds",
+        "stylePreset",
+        "cameraPreset",
+        "audioEnabled",
+        "status",
+        "creditCost",
+        "modelTarget",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user studio profile and 5,000-credit wallet."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Per-user Veo 3.1 video production packages."
+    }
+  }
+}
