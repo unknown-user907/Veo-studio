@@ -3,6 +3,8 @@ name: Build Debug APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'public/assets/**'
   workflow_dispatch:
 
 jobs:
@@ -47,8 +49,16 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Prepare debug keystore and env
+      - name: Prepare Firebase config, debug keystore, and env
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Wrote app/google-services.json from GitHub Secret."
+          elif [ ! -f app/google-services.json ]; then
+            echo "::warning::app/google-services.json is missing. Add GOOGLE_SERVICES_JSON to GitHub repository secrets so Firebase and Google Sign-In work in the installed APK."
+          fi
           if [ -f debug.keystore.base64 ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
           fi

@@ -39,4 +39,8 @@
     <string name="cd_copy_prompt">Promptni nusxalash</string>
     <string name="cd_share_pack">Paketni ulashish</string>
     <string name="cd_delete_project">Loyihani o\'chirish</string>
+
+    <!-- Firebase config fallback -->
+    <string name="firebase_config_missing_title">Firebase sozlamasi topilmadi</string>
+    <string name="firebase_config_missing_body">Ushbu APK google-services.json faylisiz yig\'ilgan. Google bilan kirish va AI funksiyalari ishlashi uchun GitHub Secrets ichiga GOOGLE_SERVICES_JSON qo\'shib, APK ni qayta yig\'ing.</string>
 </resources>
