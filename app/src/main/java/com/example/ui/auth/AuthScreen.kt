@@ -3,7 +3,10 @@ package com.example.ui.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +101,25 @@ private fun resolveWebClientId(context: Context): String? {
     }
 }
 
+private fun getSigningSha1(context: Context): String? {
+    return try {
+        val pm = context.packageManager
+        val sigBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            info.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            @Suppress("DEPRECATION")
+            info.signatures?.firstOrNull()?.toByteArray()
+        } ?: return null
+        val digest = MessageDigest.getInstance("SHA-1").digest(sigBytes)
+        digest.joinToString(":") { "%02X".format(it) }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -174,8 +196,18 @@ fun onGoogleSignInClicked(
                 onAuthError("Kutilmagan hisob turi.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val detail = e.message.orEmpty()
+            Log.w("Auth", "Google Sign-In cancelled/error: $detail", e)
+            val isRealFailure = detail.contains("reauth", ignoreCase = true) ||
+                detail.contains("developer", ignoreCase = true) ||
+                detail.contains("failed", ignoreCase = true) ||
+                detail.contains("16", ignoreCase = false) ||
+                detail.contains("10", ignoreCase = false)
+            if (isRealFailure) {
+                onAuthError(detail.ifBlank { "Google Sign-In xatosi (SHA-1 mos emas)." })
+            } else {
+                onAuthCancelled()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -366,18 +398,32 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
 
             if (!errorMessage.isNullOrBlank()) {
+                val sha1 = remember(context) { getSigningSha1(context) }
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    Column(
                         modifier = Modifier.padding(12.dp),
-                        textAlign = TextAlign.Center,
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (!sha1.isNullOrBlank()) {
+                            Text(
+                                text = "APK SHA-1: $sha1",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.78f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
