@@ -56,9 +56,35 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             echo "Wrote app/google-services.json from GitHub Secret."
-          elif [ ! -f app/google-services.json ]; then
-            echo "::warning::app/google-services.json is missing. Add GOOGLE_SERVICES_JSON to GitHub repository secrets so Firebase and Google Sign-In work in the installed APK."
+          elif [ -f app/google-services.json ]; then
+            echo "Using existing app/google-services.json from repository."
+          else
+            echo "::error::GOOGLE_SERVICES_JSON secret is empty and app/google-services.json is missing. Add exact Repository Secret name GOOGLE_SERVICES_JSON."
+            exit 1
           fi
+
+          python3 - <<'PY'
+          import json, os, sys
+          path = "app/google-services.json"
+          size = os.path.getsize(path)
+          print(f"app/google-services.json size: {size} bytes")
+          try:
+              with open(path, "r", encoding="utf-8-sig") as f:
+                  data = json.load(f)
+          except Exception as e:
+              print(f"::error::app/google-services.json is NOT valid JSON ({type(e).__name__}: {e})")
+              sys.exit(1)
+          packages = [
+              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for c in data.get("client", [])
+          ]
+          print("Registered packages in google-services.json:", packages)
+          if "com.aistudio.veostudio.xkqmwz" not in packages:
+              print("::error::Package com.aistudio.veostudio.xkqmwz not found in google-services.json!")
+              sys.exit(1)
+          print("Firebase JSON validation PASSED.")
+          PY
+
           if [ -f debug.keystore.base64 ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
           fi
@@ -72,14 +98,28 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          rm -rf app/build/generated/res/processDebugGoogleServices
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' gradlew || true
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --no-build-cache --stacktrace
           else
             echo "Gradle wrapper files not found in repo; using Gradle 9.3.1 directly"
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon --no-configuration-cache --no-build-cache --stacktrace
           fi
+
+      - name: Verify Firebase resources inside build
+        run: |
+          VALUES_XML="app/build/generated/res/processDebugGoogleServices/values/values.xml"
+          if [ ! -f "$VALUES_XML" ]; then
+            echo "::error::Missing $VALUES_XML — Google Services plugin did NOT process app/google-services.json!"
+            exit 1
+          fi
+          echo "Generated Google Services resource keys:"
+          grep -o 'name="[^"]*"' "$VALUES_XML" || true
+          grep -q 'name="google_app_id"' "$VALUES_XML" || { echo "::error::google_app_id missing in $VALUES_XML"; exit 1; }
+          grep -q 'name="default_web_client_id"' "$VALUES_XML" || { echo "::error::default_web_client_id missing in $VALUES_XML"; exit 1; }
+          echo "Firebase resources verification PASSED."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
